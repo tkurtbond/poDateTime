@@ -40,14 +40,14 @@ checked in under `test/data/`, and `make data` makes them again.
 MACRO-32 for VMS to assemble; their tests are copied to the VAX and run
 there by hand.
 
-`make install` installs `podatetime` under both models in
-`$(POC_OBERON_LIBRARIES)/podatetime`, by default
-`/usr/local/sw/versions/oberon/poc/lib/podatetime`, once its tests pass;
-a program then builds with `-library-path` naming that directory.
-`make install-vax` adds the VAX's `podatetime` there and `vmsinstants`
-in `$(POC_OBERON_LIBRARIES)/vmsinstants`. `make uninstall` removes
-them. Install again after upgrading poc, which refuses a library another
-poc built.
+`make install` installs `podatetime` under both models, with and
+without debug information (`-g`), in `POCLIBDIR` (default
+`$(PREFIX)/lib/poc`, with `PREFIX` default `~/.local`); it doesn't run
+the tests, so run `make check` first. A program then builds with
+`-library-path` naming that directory. `make install-vax` adds the VAX's
+`podatetime` and `vmsinstants` there. `make uninstall` removes them.
+Install again after upgrading poc, which refuses a library another poc
+built.
 
 ## Documents
 

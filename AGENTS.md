@@ -49,11 +49,15 @@ where `VmsInstantsTest` also runs.
   stored, so a function's result compared at once can differ from the
   same value stored. Tests store it in a global first.
 - **Building and testing:** `make` builds the library under both size
-  models in `build/`; `make check` runs the tests under both. `make
+  models in `build/`; `make check` runs the tests under both, built
+  on that library, and the makefile unexports `POC_LIBRARY_PATH`, so an
+  installed `podatetime` is never tested in place of this checkout. `make
   vax` builds `podatetime` and `vmsinstants` for the VAX, as MACRO-32;
   their tests are built and run on the VAX by hand (design §12.3).
   `make install`, `make install-vax` and `make uninstall` handle
-  `$(POC_OBERON_LIBRARIES)`.
+  `POCLIBDIR` (default `$(PREFIX)/lib/poc`, with `PREFIX` default
+  `~/.local`). `make install` installs `-O2` and `-OC`, with and without
+  `-g`, and doesn't run the tests.
 - **`~/Repos/Oberon/Peaseblossom` is reference only.** Read its
   `doc/users-guide.md`, its runtime (`rtl/`) and its `AGENTS.md` for
   conventions, but never modify, build or commit anything there.

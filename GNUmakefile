@@ -1,45 +1,48 @@
 # GNUmakefile - poDateTime: the library and its tests (design 12.1-12.3).
 #
 # `make` builds the library podatetime under both size models in build/;
-# `make check` builds each test program under both and compares its output
-# with test/<Test>.expected. `make vax` builds podatetime and vmsinstants
+# `make check` builds each test program on the library under both and
+# compares its output with test/<Test>.expected. `make vax` builds podatetime and vmsinstants
 # for vax-dec-vms under both, as MACRO-32 for VMS to assemble, in
 # build/vax/vax-dec-vms/<model>/, laid out as the kit's [.LIB.POC] is
 # (design 12.2).
 #
-# `make install` installs podatetime under both models in
-# $(POC_OBERON_LIBRARIES)/podatetime (poc puts each in <triple>/<model>/
-# there), where other repos' poc makefiles find it with -library-path.
-# `make install-vax` adds the VAX's podatetime there, and vmsinstants in
-# $(POC_OBERON_LIBRARIES)/vmsinstants; it is separate because poc's VAX
-# target is packaged on its own on some systems. `make uninstall` removes
-# what they wrote.
+# `make install` installs podatetime under both models, with and without
+# debug information, in $(POCLIBDIR), ~/.local/lib/poc by default (poc puts
+# each in <triple>/<variant>/ there), where other repos' poc makefiles find
+# it with -library-path. `make install-vax` adds the VAX's podatetime and
+# vmsinstants there; it is separate because poc's VAX target is packaged on
+# its own on some systems. `make uninstall` removes what they wrote.
 
 POC ?= poc
+PREFIX ?= $(HOME)/.local
+POCLIBDIR ?= $(PREFIX)/lib/poc
 BUILD := build
 
-# Each library in its own directory under POC_OBERON_LIBRARIES, so a
-# program names only the libraries it uses.
-POC_OBERON_LIBRARIES ?= /usr/local/sw/versions/oberon/poc/lib
-LIBDIR = $(POC_OBERON_LIBRARIES)/podatetime
-VMS_LIBDIR = $(POC_OBERON_LIBRARIES)/vmsinstants
+# An installed library on POC_LIBRARY_PATH would be taken in place of this
+# checkout's source, or would stop the build if another poc wrote it.
+unexport POC_LIBRARY_PATH
+
 LIBMODS := TimePlatform Durations Instants Calendar TimeZones Clocks TimeStrings
-TRIPLE = $(shell $(POC) -version | sed -n 's/^target \([^ ]*\).*/\1/p')
 MODELS := O2 OC
+VARIANTS := $(MODELS) $(addsuffix -g,$(MODELS))
 # a dependency only: poc compiles TimePlatform.c beside TimePlatform.Mod itself
 SRCS := src/llvm/TimePlatform.Mod $(wildcard src/*.Mod)
 C_SRCS := src/llvm/TimePlatform.c
 TEST_SRCS := test/TimeTests.Mod test/llvm/ZoneFiles.Mod test/llvm/RealFormat.Mod $(wildcard test/data/*.Mod) $(shell find test/data/zoneinfo -type f)
 TESTS := DurationsTest InstantsTest CalendarTest ClocksTest TimeStringsTest TimeZonesTest PatternsTest
-IMPORTS := -import-path src -import-path src/llvm -import-path test -import-path test/llvm \
-  -import-path test/data
+IMPORTS := -import-path test -import-path test/llvm -import-path test/data
 ZONEINFO := $(CURDIR)/test/data/zoneinfo
 
 .PHONY: all check check-o2 check-oc vax install install-vax uninstall clean data zone-files \
   FORCE
 .SECONDEXPANSION:
 
-all: $(BUILD)/O2/stamp $(BUILD)/OC/stamp
+all: $(MODELS:%=$(BUILD)/%/stamp)
+
+# $(call variant-flags,<variant>) gives poc's flags for a variant: O2-g gives
+# -O2 -g.
+variant-flags = -$(firstword $(subst -, ,$(1))) $(if $(filter %-g,$(1)),-g)
 
 # what poc -version says, rewritten only when it changes, so that every
 # stamp below depends on the compiler: a library records the poc that
@@ -53,7 +56,7 @@ $(POC_STAMP): FORCE
 
 $(BUILD)/%/stamp: $(SRCS) $(C_SRCS) $(POC_STAMP)
 	mkdir -p $(BUILD)/$*
-	$(POC) -$* -output-dir $(BUILD)/$* -library podatetime $(SRCS)
+	$(POC) $(call variant-flags,$*) -output-dir $(BUILD)/$* -library podatetime $(SRCS)
 	touch $@
 
 # the VAX's: TimePlatform for VMS reads EXE$GL_ABSTIM_TICS, which SYS.STB
@@ -81,11 +84,12 @@ check: check-o2 check-oc
 check-o2: $(TESTS:%=$(BUILD)/O2/%.passed)
 check-oc: $(TESTS:%=$(BUILD)/OC/%.passed)
 
-# $* is <model>/<Test>
-$(BUILD)/%.passed: $(SRCS) $(C_SRCS) $(TEST_SRCS) test/$$(notdir $$*).Mod test/$$(notdir $$*).expected \
+# $* is <model>/<Test>. The test is built on the library, so it tests what
+# make install installs.
+$(BUILD)/%.passed: $(BUILD)/$$(dir $$*)stamp $(TEST_SRCS) test/$$(notdir $$*).Mod test/$$(notdir $$*).expected \
   $(POC_STAMP)
 	mkdir -p $(BUILD)/$(dir $*)
-	$(POC) -$(patsubst %/,%,$(dir $*)) -output-dir $(BUILD)/$(dir $*) $(IMPORTS) \
+	$(POC) -$(patsubst %/,%,$(dir $*)) -library-path $(BUILD)/$(dir $*) -output-dir $(BUILD)/$(dir $*) $(IMPORTS) \
 	  -o $(BUILD)/$* test/$(notdir $*).Mod
 	$(RUN_ENV) $(BUILD)/$* > $(BUILD)/$*.out
 	diff -u test/$(notdir $*).expected $(BUILD)/$*.out
@@ -109,45 +113,58 @@ data:
 zone-files:
 	python3 -I tools/zone-files.py
 
-# Install only a library whose tests pass; the VAX's cannot be run here,
-# so install-vax needs only the build. poc -install-library copies only
-# what a program needs: for LLVM the archive, the shared object, the
-# manifest and each module's .sym and .owner; for the VAX the manifest,
-# the build and setup procedures and each module's .mar, .sym and .owner.
-# A library records the poc that built it, and another poc refuses it:
-# install again after upgrading poc.
-install: all check
-	install -d $(LIBDIR)
-	for m in $(MODELS); do \
-	  $(POC) -$$m -library-path $(BUILD)/$$m -output-dir $(LIBDIR) -install-library podatetime || exit 1; \
-	done
+# poc -install-library copies only what a program needs: for LLVM the
+# archive, the shared object, the manifest and each module's .sym and
+# .owner; for the VAX the manifest, the build and setup procedures and each
+# module's .mar, .sym and .owner. A library records the poc that built it,
+# and another poc refuses it: install again after upgrading poc.
+define newline
+
+
+endef
+
+install: $(VARIANTS:%=$(BUILD)/%/stamp)
+	$(foreach v,$(VARIANTS),$(POC) $(call variant-flags,$(v)) -library-path $(BUILD)/$(v) \
+	  -output-dir $(POCLIBDIR) -install-library podatetime$(newline))
 
 install-vax: vax
-	install -d $(LIBDIR) $(VMS_LIBDIR)
 	for m in $(MODELS); do \
-	  $(POC) -target vax-dec-vms -$$m -library-path $(BUILD)/vax -output-dir $(LIBDIR) \
+	  $(POC) -target vax-dec-vms -$$m -library-path $(BUILD)/vax -output-dir $(POCLIBDIR) \
 	    -install-library podatetime && \
-	  $(POC) -target vax-dec-vms -$$m -library-path $(BUILD)/vax -output-dir $(VMS_LIBDIR) \
+	  $(POC) -target vax-dec-vms -$$m -library-path $(BUILD)/vax -output-dir $(POCLIBDIR) \
 	    -install-library vmsinstants || exit 1; \
 	done
 
-# Remove what install and install-vax wrote, and only that.
+# Remove what install and install-vax wrote, and only that: other
+# libraries' files stay, and a directory goes only when nothing is left in
+# it. The triple is poc's target.
+INSTALLED_FILES := podatetime.library libpodatetime.a libpodatetime.so libpodatetime.so.0.0 \
+  $(foreach x,$(LIBMODS),$(x).sym $(x).owner)
+INSTALLED_VAX_FILES := podatetime.library podatetime_build.com podatetime_setup.com \
+  vmsinstants.library vmsinstants_build.com vmsinstants_setup.com \
+  $(foreach x,$(LIBMODS) VmsInstants,$(x).mar $(x).sym $(x).owner)
+
 uninstall:
-	for m in $(MODELS); do \
-	  d=$(LIBDIR)/$(TRIPLE)/$$m; \
-	  rm -f $$d/libpodatetime.a $$d/libpodatetime.so $$d/podatetime.library \
-	    $(foreach x,$(LIBMODS),$$d/$(x).sym $$d/$(x).owner); \
-	  rmdir $$d $(LIBDIR)/$(TRIPLE) 2>/dev/null; \
-	  d=$(LIBDIR)/vax-dec-vms/$$m; \
-	  rm -f $$d/podatetime.library $$d/podatetime_build.com $$d/podatetime_setup.com \
-	    $(foreach x,$(LIBMODS),$$d/$(x).mar $$d/$(x).sym $$d/$(x).owner); \
-	  rmdir $$d $(LIBDIR)/vax-dec-vms 2>/dev/null; \
-	  d=$(VMS_LIBDIR)/vax-dec-vms/$$m; \
-	  rm -f $$d/vmsinstants.library $$d/vmsinstants_build.com $$d/vmsinstants_setup.com \
-	    $$d/VmsInstants.mar $$d/VmsInstants.sym $$d/VmsInstants.owner; \
-	  rmdir $$d $(VMS_LIBDIR)/vax-dec-vms 2>/dev/null; \
+	@triple=$$($(POC) -version | sed -n 's/^target \([^ ]*\).*/\1/p'); \
+	if [ -z "$$triple" ]; then echo "uninstall: cannot get the target from $(POC) -version" >&2; exit 1; fi; \
+	for v in $(VARIANTS); do \
+	  dir=$(POCLIBDIR)/$$triple/$$v; \
+	  if [ -d "$$dir" ]; then \
+	    echo "cd $$dir && rm -f $(INSTALLED_FILES)"; \
+	    (cd "$$dir" && rm -f $(INSTALLED_FILES)) || exit 1; \
+	    rmdir "$$dir" 2>/dev/null || :; \
+	  fi; \
 	done; \
-	rmdir $(LIBDIR) $(VMS_LIBDIR) 2>/dev/null; true
+	for m in $(MODELS); do \
+	  dir=$(POCLIBDIR)/vax-dec-vms/$$m; \
+	  if [ -d "$$dir" ]; then \
+	    echo "cd $$dir && rm -f $(INSTALLED_VAX_FILES)"; \
+	    (cd "$$dir" && rm -f $(INSTALLED_VAX_FILES)) || exit 1; \
+	    rmdir "$$dir" 2>/dev/null || :; \
+	  fi; \
+	done; \
+	rmdir $(POCLIBDIR)/$$triple $(POCLIBDIR)/vax-dec-vms 2>/dev/null || :; \
+	rmdir $(POCLIBDIR) 2>/dev/null || :
 
 clean:
 	rm -rf $(BUILD)
