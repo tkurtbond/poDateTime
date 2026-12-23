@@ -28,9 +28,12 @@ procedures for LLVM) is done and reviewed; Q17 was decided during it.
 Step 5 (`TimeStrings`, patterns) is done and reviewed; Q18-Q21 were
 decided during it. Step 6 (the VAX port) is done and reviewed;
 Q22-Q25 were decided during it. All six steps are done. The whole suite passes under both
-models on Linux, on the local BSD VMs (cymoril, OpenBSD i386; artos,
-NetBSD amd64; alerik, FreeBSD amd64) and on the VAX (VAX/VMS 5.5-2),
-where `VmsInstantsTest` also runs.
+models on Linux, on OpenBSD i386, NetBSD amd64 and FreeBSD amd64, and
+on the VAX (VAX/VMS 5.5-2), where `VmsInstantsTest` also runs.
+
+What belongs to one person's machines (host names, paths, accounts) is in
+`AGENTS.local.md`, which is not in git; read it if it is there. Nothing
+tracked names them.
 
 ## The compiler
 
@@ -58,7 +61,7 @@ where `VmsInstantsTest` also runs.
   `POCLIBDIR` (default `$(PREFIX)/lib/poc`, with `PREFIX` default
   `~/.local`). `make install` installs `-O2` and `-OC`, with and without
   `-g`, and doesn't run the tests.
-- **`~/Repos/Oberon/Peaseblossom` is reference only.** Read its
+- **Peaseblossom's repository is reference only.** Read its
   `doc/users-guide.md`, its runtime (`rtl/`) and its `AGENTS.md` for
   conventions, but never modify, build or commit anything there.
 - **Targets:** `x86_64-redhat-linux-gnu` (LLVM, the default) and
@@ -117,14 +120,10 @@ Peaseblossom's `doc/research/` surveys.
   rely on OpenVMS 6 or later, or on memory. Newer manuals may point to
   a facility, but check that it is in the 5.5 manuals before using it.
   Mark anything not yet checked as open.
-- **The `claude` account** on the VAX guest may be used for checks. Its
-  password is in `~/.netrc-claude-vax`, under the same rules: never
-  printed, recorded or put on a command line. Peaseblossom's
-  `tools/vax-do` reads it with `VAX_NETRC=~/.netrc-claude-vax
-  VAX_USER=claude`.
-- **The VAX account passwords are in `~/.netrc-poc-vax`. Never print
-  them**, never echo them, and never put them in a file, a command line
-  that is logged, or a commit.
+- **Never print the VAX accounts' passwords**, never echo them, and never
+  put them in a file, a command line that is logged, or a commit.
+  Peaseblossom's `tools/vax-do` reads them from the file `VAX_NETRC`
+  names.
 - **Never type into the SIMH console window.** Use the means that
   Peaseblossom's `AGENTS.md` describes for reaching the VAX.
 
@@ -139,10 +138,9 @@ Design §12.3 has the details. In short:
   BSDs or the VAX;
 - string round trips, and strings that must be refused;
 - runs under `-O2` and `-OC` on Linux, on the BSD VMs, and on the VAX
-  once the VAX port exists. The VMs are cymoril, artos and alerik, as in
-  Peaseblossom's `AGENTS.md`. Copy the tree to a fresh
-  `~/podatetime-check` on each (`git archive HEAD | ssh host tar -xf -
-  -C ~/podatetime-check`) and run `gmake -k check` there.
+  once the VAX port exists. Copy the tree to a fresh directory on each
+  VM (`git archive HEAD | ssh <host> tar -xf - -C <directory>`) and run
+  `gmake -k check` there.
 
 Report test results as they are. If something was not run on a target,
 say so.

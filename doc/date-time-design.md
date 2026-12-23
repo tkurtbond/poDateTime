@@ -90,7 +90,7 @@ the Modula-3 SRC `libm3` interfaces `Time`, `Date`, `FmtTime` and
 `Tick`; Python 3.14's `datetime`, `zoneinfo` and `time`; Ruby 4.0's
 `Time`, `Date` and `Process.clock_gettime`; C23 and POSIX.1-2024
 `<time.h>`; C++20's `<chrono>`. The specific behaviours quoted for
-Python, Ruby and C were run on atla on 2026-10-28.
+Python, Ruby and C were run on Fedora on 2026-10-28.
 
 ### 2.1 Ada
 
@@ -227,7 +227,7 @@ Python, Ruby and C were run on atla on 2026-10-28.
     forms and `timegm` to ISO C.
   - `mktime` (local time) and `timegm` (UTC) convert back, and normalize
     fields that are out of range: January 62 becomes March 3 (run on
-    atla).
+    Fedora).
 - **Durations:** `difftime` returns a `double`. There is no duration type
   besides `struct timespec`.
 - **Clocks:** `clock_gettime` with `CLOCK_REALTIME`, `CLOCK_MONOTONIC` or
@@ -1209,7 +1209,7 @@ GNUmakefile     all, check, check-o2, check-oc, install, vax
   and reading it back, and by a table of strings that must be refused.
 - **Against the system:** `Format` is compared with the C library's
   `strftime` in the C locale for every directive the two share.
-- **Where they run:** under `-O2` and `-OC` on atla, and on the BSD VMs
+- **Where they run:** under `-O2` and `-OC` on Fedora, on the BSD VMs
   that Peaseblossom's `make check` uses, and on the SIMH VAX. There
   `TimeZonesTest` writes its zone files first and leaves out what VMS
   does not have (Q24). `VmsInstantsTest` (`test/vax/`) runs there only:
@@ -1411,7 +1411,7 @@ Each step is reviewed before the next one starts.
   throughout read less naturally; refusing mixed signs would leave
   valid `Period`s that cannot be written.*
 - **Q17.** What zone data do the TZif tests read? Found during step 4:
-  the hosts' databases differ (2026c fat on atla, 2023c on OpenBSD,
+  the hosts' databases differ (2026c fat on Fedora, 2023c on OpenBSD,
   2026c slim on NetBSD, 2026b on FreeBSD), and Casablanca's
   transitions differ between them. *Decided 2026-10-28: the tables'
   own TZif files are checked in under `test/data/zoneinfo/`, fat and
